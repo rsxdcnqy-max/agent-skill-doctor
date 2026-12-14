@@ -26,7 +26,7 @@ dependencies** (Python 3.9+ standard library only) and grades each skill:
 ## Quick start
 
 ```bash
-git clone https://github.com/SCrsqy/agent-skill-doctor
+git clone https://github.com/rsxdcnqy-max/agent-skill-doctor
 cd agent-skill-doctor
 
 # scan a folder of skills

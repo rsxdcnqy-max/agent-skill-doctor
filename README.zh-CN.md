@@ -23,7 +23,7 @@ Agent 技能（一个带 `SKILL.md` 的文件夹，Codex、Claude Code、Muse �
 ## 快速开始
 
 ```bash
-git clone https://github.com/SCrsqy/agent-skill-doctor
+git clone https://github.com/rsxdcnqy-max/agent-skill-doctor
 cd agent-skill-doctor
 
 python3 skill_doctor.py ~/.codex/skills
