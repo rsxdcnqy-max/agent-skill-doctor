@@ -75,6 +75,38 @@ class ScanTests(unittest.TestCase):
         report = sd.scan_skill(folder)
         self.assertEqual(report.status, "review")
 
+    def test_maintainer_ci_secrets_are_not_user_setup(self):
+        folder = make_skill(
+            self.root, "ci-skill", GOOD.format(name="ci-skill"),
+            {"scripts/run.py": "x = 1\n",
+             "references/release.md":
+                 "The bump runs under the built-in `GITHUB_TOKEN`; the push "
+                 "uses the `RELEASE_PUSH_TOKEN` secret, a PAT of a repository "
+                 "admin, so the ruleset lets it through.\n"})
+        report = sd.scan_skill(folder)
+        self.assertEqual(report.required_env, [])
+        self.assertEqual(report.status, "ready")
+
+    def test_self_generated_auth_token_is_optional(self):
+        folder = make_skill(
+            self.root, "server-skill", GOOD.format(name="server-skill"),
+            {"scripts/run.py": "x = 1\n",
+             "references/server.md":
+                 "For HTTP mode set DEMO_MCP_AUTH_TOKEN to a value you "
+                 "generate yourself: --auth-token \"$(openssl rand -hex 32)\"\n"})
+        report = sd.scan_skill(folder)
+        self.assertEqual(report.required_env, [])
+        self.assertEqual(report.optional_env, ["DEMO_MCP_AUTH_TOKEN"])
+        self.assertEqual(report.status, "ready")
+
+    def test_changelog_history_is_not_scanned(self):
+        folder = make_skill(
+            self.root, "hist-skill", GOOD.format(name="hist-skill"),
+            {"scripts/run.py": "x = 1\n",
+             "CHANGELOG.md": "## 0.1\n- Removed the old sudo install step.\n"})
+        report = sd.scan_skill(folder)
+        self.assertEqual(report.status, "ready")
+
     def test_discovery_does_not_descend_into_skills(self):
         make_skill(self.root, "outer", GOOD.format(name="outer"),
                    {"scripts/run.py": "x = 1\n",

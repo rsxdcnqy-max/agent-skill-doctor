@@ -43,14 +43,14 @@ python3 skill_doctor.py ~/skills --format json --fail-on warning
 Example output:
 
 ```
-agent-skill-doctor 0.1.0 — 47 skill(s) scanned
+agent-skill-doctor 0.1.1 — 47 skill(s) scanned
 
 [REV] video-subtitle-translator  score=90  files=20 scripts=0 size=97494KB
       warning: installs by piping a download into a shell/interpreter (in SKILL.md)
 [REV] dubbing  score=92  files=3 scripts=0 size=30KB  needs=ELEVENLABS_API_KEY
 [OK ] frontend-design  score=100  files=2 scripts=0 size=19KB
 
-Summary: 31 ready, 8 needs-setup, 8 review, 0 broken.
+Summary: 32 ready, 7 needs-setup, 8 review, 0 broken.
 ```
 
 ## What it checks

@@ -32,7 +32,7 @@ import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 TEXT_SUFFIXES = {".md", ".py", ".sh", ".bash", ".js", ".ts", ".json",
                  ".yaml", ".yml", ".toml", ".txt"}
@@ -61,6 +61,18 @@ RISKY_PATTERNS = [
 
 ENV_VAR_RE = re.compile(r"\b[A-Z][A-Z0-9_]{2,}_(?:API_KEY|TOKEN|SECRET|PASSWORD)\b")
 ENV_PLACEHOLDERS = ("YOUR_", "EXAMPLE", "PLACEHOLDER", "XXX", "BAD_")
+# Provided automatically by CI (GitHub Actions); never user setup.
+ENV_CI_PROVIDED = {"GITHUB_TOKEN"}
+# A credential mentioned only as the maintainer's CI/release secret is not
+# something the skill's user must obtain.
+MAINTAINER_CONTEXT_RE = re.compile(
+    r"built-in|ruleset|release bump|github actions|maintainer"
+    r"|\b(repository|repo)\b[^\n]*\bsecret\b|\bsecret\b[^\n]*\b(repository|repo)\b",
+    re.IGNORECASE)
+# An *_AUTH_TOKEN the docs tell you to generate yourself (e.g. for an
+# optional local server mode) is not a credential you must go and get.
+SELF_GENERATED_RE = re.compile(r"openssl rand|generate[^\n]*token|token[^\n]*generate",
+                               re.IGNORECASE)
 LOCAL_REF_RE = re.compile(
     r"(?:\]\(|`|\s)((?:\./)?[\w.-]+(?:/[\w.-]+)+"
     r"\.(?:py|sh|bash|js|ts|json|yaml|yml|toml|md|txt|png|jpg|svg|html|css))\b"
@@ -84,6 +96,7 @@ class SkillReport:
     score: int = 100
     description: str = ""
     required_env: list = field(default_factory=list)
+    optional_env: list = field(default_factory=list)
     missing_env: list = field(default_factory=list)
     license: str = ""
     files: int = 0
@@ -181,6 +194,7 @@ def scan_skill(skill_dir: Path, check_env: bool = False) -> SkillReport:
 
     # Inventory + text scan.
     env_vars = set()
+    optional_env = set()
     risky_hits = {}
     total_bytes = 0
     for dirpath, dirnames, filenames in os.walk(skill_dir):
@@ -200,7 +214,9 @@ def scan_skill(skill_dir: Path, check_env: bool = False) -> SkillReport:
                 continue
             if any(part in SCAN_SKIP_DIRS for part in rel_parts[:-1]):
                 continue
-            if filename.upper().startswith("README"):
+            # READMEs and changelogs describe the skill; they are not its
+            # runtime instructions, and changelog entries are historical.
+            if filename.upper().startswith(("README", "CHANGELOG", "HISTORY")):
                 continue
             try:
                 if path.stat().st_size > MAX_SCAN_BYTES:
@@ -209,9 +225,17 @@ def scan_skill(skill_dir: Path, check_env: bool = False) -> SkillReport:
             except OSError:
                 continue
             if filename == "SKILL.md" or "references" in rel_parts[:-1]:
-                for var in ENV_VAR_RE.findall(content):
-                    if not var.startswith(ENV_PLACEHOLDERS):
-                        env_vars.add(var)
+                self_generated = bool(SELF_GENERATED_RE.search(content))
+                for line in content.splitlines():
+                    for var in ENV_VAR_RE.findall(line):
+                        if var.startswith(ENV_PLACEHOLDERS) or var in ENV_CI_PROVIDED:
+                            continue
+                        if MAINTAINER_CONTEXT_RE.search(line):
+                            continue
+                        if var.endswith("_AUTH_TOKEN") and self_generated:
+                            optional_env.add(var)
+                        else:
+                            env_vars.add(var)
             for pattern, severity, message in RISKY_PATTERNS:
                 if message not in risky_hits and re.search(pattern, content, re.IGNORECASE):
                     risky_hits[message] = (severity, path.relative_to(skill_dir))
@@ -220,6 +244,11 @@ def scan_skill(skill_dir: Path, check_env: bool = False) -> SkillReport:
         report.add(severity, f"{message} (in {where})")
 
     report.required_env = sorted(env_vars)
+    # A var required anywhere wins over an optional mention elsewhere.
+    report.optional_env = sorted(optional_env - env_vars)
+    for var in report.optional_env:
+        report.add("info", f"{var} is a self-generated auth token for an "
+                           "optional mode, not a credential to obtain")
     if check_env:
         report.missing_env = [v for v in report.required_env if not os.environ.get(v)]
 
