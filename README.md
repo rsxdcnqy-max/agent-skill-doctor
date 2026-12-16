@@ -1,5 +1,7 @@
 # agent-skill-doctor
 
+[![tests](https://github.com/rsxdcnqy-max/agent-skill-doctor/actions/workflows/tests.yml/badge.svg)](https://github.com/rsxdcnqy-max/agent-skill-doctor/actions/workflows/tests.yml)
+
 **Installed is not the same as usable.** Check whether your agent skills are
 ready — and safe — before you trust them.
 
